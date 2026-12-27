@@ -1,0 +1,929 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>正方体 ABCD-A₁B₁C₁D₁ · 可旋转演示</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2316202a'/%3E%3Cg stroke='%23eef1ef' stroke-width='1.6' fill='none'%3E%3Cpath d='M9 12l7-4 7 4v9l-7 4-7-4z'/%3E%3Cpath d='M9 12l7 4 7-4M16 16v9'/%3E%3C/g%3E%3C/svg%3E">
+<style>
+  :root{
+    --paper:#eef1ef;
+    --paper-2:#f7f9f8;
+    --ink:#16202a;
+    --ink-soft:#5b6b73;
+    --line:rgba(22,32,42,.14);
+    --grid:rgba(22,32,42,.055);
+    --teal:#16645e;
+    --clay:#c0503f;
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{
+    margin:0;
+    font-family:"PingFang SC","Microsoft YaHei","Hiragino Sans GB",system-ui,-apple-system,sans-serif;
+    color:var(--ink);
+    background:
+      linear-gradient(var(--grid) 1px, transparent 1px) 0 0/28px 28px,
+      linear-gradient(90deg, var(--grid) 1px, transparent 1px) 0 0/28px 28px,
+      radial-gradient(120% 90% at 15% 0%, #f8faf9 0%, var(--paper) 62%);
+    -webkit-font-smoothing:antialiased;
+  }
+  .app{
+    min-height:100%;
+    display:flex;
+    flex-direction:column;
+    gap:14px;
+    padding:22px 20px 22px;
+    max-width:1360px;
+    margin:0 auto;
+  }
+  /* ---------- 页头 ---------- */
+  .head{display:flex;flex-direction:column;gap:6px}
+  .kicker{
+    margin:0;
+    font-size:12px;
+    letter-spacing:.18em;
+    color:var(--teal);
+    font-weight:600;
+  }
+  h1{
+    margin:0;
+    font-size:26px;
+    line-height:1.25;
+    font-weight:650;
+    letter-spacing:.01em;
+  }
+  h1 .math{
+    font-family:Georgia,"Times New Roman","Songti SC",serif;
+    font-weight:400;
+    letter-spacing:.02em;
+  }
+  .lede{
+    margin:0;
+    font-size:13.5px;
+    line-height:1.7;
+    color:var(--ink-soft);
+    max-width:44ch;
+  }
+  /* ---------- 主体 ---------- */
+  main{
+    display:grid;
+    grid-template-columns:1fr;
+    gap:14px;
+    flex:1;
+    min-height:0;
+  }
+  .stage{
+    position:relative;
+    height:420px;
+    height:min(56vh, 420px);
+    min-height:300px;
+    border:1px solid var(--line);
+    border-radius:14px;
+    background:linear-gradient(180deg,rgba(255,255,255,.72),rgba(255,255,255,.28));
+    box-shadow:0 1px 0 rgba(22,32,42,.04), 0 14px 34px -26px rgba(22,32,42,.5);
+    overflow:hidden;
+    touch-action:none;
+    cursor:grab;
+  }
+  .stage.dragging{cursor:grabbing}
+  canvas{position:absolute;top:0;left:0;right:0;bottom:0;display:block;width:100%;height:100%}
+  #errbox{
+    display:none;
+    position:fixed;left:12px;top:12px;right:12px;z-index:99;
+    background:#fff3f0;border:1px solid #c0503f;color:#8d2b1c;
+    font:12.5px/1.5 ui-monospace,Consolas,monospace;
+    padding:8px 10px;border-radius:8px;white-space:pre-wrap;
+  }
+  .hint{
+    position:absolute;
+    left:14px;
+    bottom:12px;
+    font-size:12px;
+    color:var(--ink-soft);
+    background:rgba(255,255,255,.8);
+    border:1px solid var(--line);
+    border-radius:99px;
+    padding:4px 10px;
+    pointer-events:none;
+  }
+  .readout{
+    position:absolute;
+    right:14px;
+    bottom:12px;
+    font-family:ui-monospace,"Cascadia Mono",Consolas,monospace;
+    font-size:11.5px;
+    color:var(--ink-soft);
+    pointer-events:none;
+  }
+  /* ---------- 控制面板 ---------- */
+  .panel{
+    border:1px solid var(--line);
+    border-radius:14px;
+    background:var(--paper-2);
+    padding:14px 15px 15px;
+    display:flex;
+    flex-direction:column;
+    gap:10px;
+    overflow-y:auto;
+  }
+  .panel h2{
+    margin:0;
+    font-size:12px;
+    letter-spacing:.14em;
+    font-weight:600;
+    color:var(--ink-soft);
+  }
+  .row{
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap:12px;
+    min-height:42px;
+    border-bottom:1px solid rgba(22,32,42,.08);
+    padding-bottom:6px;
+  }
+  .row:last-of-type{border-bottom:0}
+  .row span{font-size:14px}
+  .row small{display:block;font-size:11.5px;color:var(--ink-soft);margin-top:2px}
+  /* 开关 */
+  .switch{
+    position:relative;
+    width:46px;height:26px;
+    flex:0 0 auto;
+  }
+  .switch input{
+    position:absolute;inset:0;
+    width:100%;height:100%;
+    margin:0;opacity:0;cursor:pointer;
+  }
+  .track{
+    position:absolute;inset:0;
+    background:rgba(22,32,42,.16);
+    border-radius:99px;
+    transition:background .18s ease;
+    pointer-events:none;
+  }
+  .track::after{
+    content:"";
+    position:absolute;
+    top:3px;left:3px;
+    width:20px;height:20px;
+    background:#fff;
+    border-radius:50%;
+    box-shadow:0 1px 3px rgba(22,32,42,.28);
+    transition:transform .18s ease;
+  }
+  .switch input:checked + .track{background:var(--teal)}
+  .switch input:checked + .track::after{transform:translateX(20px)}
+  .switch input:focus-visible + .track{outline:2px solid var(--teal);outline-offset:3px}
+  /* 复选 */
+  .check{
+    display:flex;align-items:center;gap:10px;
+    min-height:40px;
+    cursor:pointer;
+    font-size:14px;
+  }
+  .check input{
+    width:19px;height:19px;
+    accent-color:var(--teal);
+    cursor:pointer;
+    flex:0 0 auto;
+  }
+  .btn{
+    appearance:none;
+    border:1px solid rgba(22,32,42,.22);
+    background:#fff;
+    color:var(--ink);
+    font:inherit;
+    font-size:14px;
+    padding:11px 14px;
+    border-radius:10px;
+    cursor:pointer;
+    transition:background .15s ease,border-color .15s ease,transform .05s ease;
+  }
+  .btn:hover{background:#f0f4f2;border-color:rgba(22,32,42,.34)}
+  .btn:active{transform:translateY(1px)}
+  .btn:focus-visible{outline:2px solid var(--teal);outline-offset:2px}
+  .btnrow{display:flex;gap:8px}
+  .btnrow .btn{flex:1 1 0;font-size:12.5px;padding:9px 6px}
+  /* 半径滑杆 */
+  .ctl{display:flex;flex-direction:column;gap:4px;padding:4px 0 2px}
+  .ctl .lab{
+    display:flex;align-items:baseline;justify-content:space-between;gap:10px;
+    font-size:14px;
+  }
+  .ctl .val{
+    font-family:ui-monospace,"Cascadia Mono",Consolas,monospace;
+    font-size:13px;
+    color:var(--teal);
+    font-variant-numeric:tabular-nums;
+  }
+  .ctl .scale{
+    display:flex;justify-content:space-between;
+    font-size:11px;color:var(--ink-soft);
+    font-family:ui-monospace,"Cascadia Mono",Consolas,monospace;
+  }
+  .metric{
+    font-size:12px;
+    color:#8a5c12;
+    background:rgba(201,137,31,.10);
+    border:1px solid rgba(201,137,31,.28);
+    border-radius:8px;
+    padding:6px 9px;
+    font-variant-numeric:tabular-nums;
+  }
+  input[type=range]{
+    -webkit-appearance:none;appearance:none;
+    width:100%;height:26px;margin:0;background:transparent;cursor:pointer;
+  }
+  input[type=range]::-webkit-slider-runnable-track{
+    height:4px;border-radius:99px;
+    background:linear-gradient(90deg,var(--teal) 0%,var(--teal) var(--p,50%),rgba(22,32,42,.14) var(--p,50%));
+  }
+  input[type=range]::-webkit-slider-thumb{
+    -webkit-appearance:none;appearance:none;
+    width:16px;height:16px;margin-top:-6px;
+    border-radius:50%;background:#fff;border:1.5px solid var(--teal);
+    box-shadow:0 1px 3px rgba(22,32,42,.22);
+  }
+  input[type=range]::-moz-range-track{
+    height:4px;border-radius:99px;background:rgba(22,32,42,.14);
+  }
+  input[type=range]::-moz-range-progress{height:4px;border-radius:99px;background:var(--teal)}
+  input[type=range]::-moz-range-thumb{
+    width:14px;height:14px;border-radius:50%;background:#fff;border:1.5px solid var(--teal);
+  }
+  input[type=range]:focus-visible{outline:2px solid var(--teal);outline-offset:4px;border-radius:99px}
+  .legend{
+    padding-top:10px;
+    border-top:1px solid rgba(22,32,42,.08);
+    font-size:12px;
+    color:var(--ink-soft);
+    line-height:1.9;
+  }
+  .note{
+    margin-top:auto;
+    padding-top:12px;
+    border-top:1px solid rgba(22,32,42,.08);
+  }
+  .note h2{margin:0 0 6px}
+  .note p{
+    margin:0;
+    font-size:12.5px;
+    line-height:1.85;
+    color:var(--ink-soft);
+  }
+  .swatch{
+    display:inline-block;
+    width:22px;height:0;
+    border-top:2px solid var(--ink);
+    vertical-align:middle;
+    margin-right:8px;
+  }
+  .swatch.dash{border-top-style:dashed;opacity:.55}
+  .swatch.clay{border-top:1.5px dashed var(--clay);opacity:.85}
+  /* ---------- 宽屏 ---------- */
+  @media (min-width:900px){
+    body{height:100vh;overflow:hidden}
+    .app{height:100%;padding:26px 30px 20px;gap:16px}
+    h1{font-size:32px}
+    main{grid-template-columns:minmax(0,1fr) 286px;gap:18px}
+    .stage{height:560px;height:min(62vh, 560px);min-height:0}
+  }
+  @media (max-width:899px){
+    .hint{display:none}
+    .readout{left:14px;right:auto}
+  }
+  @media (prefers-reduced-motion:reduce){
+    .track::after,.track{transition:none}
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="head">
+    <p class="kicker">立体几何 · 交互动图</p>
+    <h1>正方体 <span class="math">ABCD-A₁B₁C₁D₁</span></h1>
+    <p class="lede">拖动即可旋转。红色三角面由 A、B₁、C 三点连成；青色球面以 B 为球心，拖动滑杆就能把半径 r 从 0 调到 √2。</p>
+  </header>
+
+  <main>
+    <div class="stage" id="stage">
+      <canvas id="cv" role="img" aria-label="可拖动旋转的正方体，八个顶点标注 A B C D 与 A₁ B₁ C₁ D₁"></canvas>
+      <div class="hint">拖动旋转 · 滚轮缩放</div>
+      <div class="readout" id="readout">水平 0° · 俯仰 0°</div>
+    </div>
+
+    <aside class="panel">
+      <h2>操作</h2>
+
+      <label class="check">
+        <input type="checkbox" id="diag">
+        <span>显示体对角线</span>
+      </label>
+
+      <label class="check">
+        <input type="checkbox" id="hidden" checked>
+        <span>被遮挡的棱画虚线</span>
+      </label>
+
+      <button class="btn" id="reset" type="button">重置视角</button>
+      <div class="btnrow">
+        <button class="btn" id="rl" type="button">← 左转</button>
+        <button class="btn" id="rr" type="button">右转 →</button>
+      </div>
+
+      <div class="ctl">
+        <div class="lab">
+          <span>球面半径 <span style="font-family:Georgia,serif">r</span>（球心 B）</span>
+          <span class="val" id="rval">1.414</span>
+        </div>
+        <input type="range" id="r" min="0" max="1.41421356" step="0.001" value="1.41421356" aria-label="球面半径">
+        <div class="scale"><span>0</span><span>√2 ≈ 1.414</span></div>
+        <div class="metric" id="metric">交线圆半径 ρ = 0.816</div>
+      </div>
+
+      <div class="legend">
+        <div><span class="swatch"></span>可见的棱</div>
+        <div><span class="swatch dash"></span>被挡住的棱</div>
+        <div><span class="swatch clay"></span>体对角线（可选）</div>
+      </div>
+
+      <div class="note">
+        <h2>命名</h2>
+        <p>棱长 2：AB₁ = B₁C = AC = 2√2，三角形 AB₁C 是正三角形；球心 B 到 A、C、B₁ 的距离都是 2。金色圆环就是球面与这个平面的交线。</p>
+      </div>
+    </aside>
+  </main>
+</div>
+
+<div id="errbox"></div>
+<script>
+(function(){
+  "use strict";
+
+  window.onerror = function(msg, src, line){
+    var box = document.getElementById('errbox');
+    if (box){
+      box.style.display = 'block';
+      box.textContent = '页面报错（把这行字发给豆包）：' + msg + '  @第' + line + '行';
+    }
+    return false;
+  };
+
+  var stage = document.getElementById('stage');
+  var cv = document.getElementById('cv');
+  var ctx = cv.getContext('2d');
+  var readout = document.getElementById('readout');
+  var diagBox = document.getElementById('diag');
+  var hiddenBox = document.getElementById('hidden');
+  var rBox = document.getElementById('r');
+  var rVal = document.getElementById('rval');
+  var metric = document.getElementById('metric');
+  var RMAX = Math.SQRT2;
+  var sphereR = parseFloat(rBox.value);
+  if (isNaN(sphereR)) sphereR = 1;
+  
+  // ---------- 几何数据：单位正方体，中心在原点，半棱长 1 ----------
+  var V = {
+    A:  [-1, -1,  1],
+    B:  [ 1, -1,  1],
+    C:  [ 1, -1, -1],
+    D:  [-1, -1, -1],
+    A1: [-1,  1,  1],
+    B1: [ 1,  1,  1],
+    C1: [ 1,  1, -1],
+    D1: [-1,  1, -1]
+  };
+  var LABEL = { A:'A', B:'B', C:'C', D:'D', A1:'A₁', B1:'B₁', C1:'C₁', D1:'D₁' };
+  var DRAW = { A:'A', B:'B', C:'C', D:'D', A1:'A₁', B1:'B₁', C1:'C₁', D1:'D₁' };
+
+  var FACES = [
+    { v:['A','B','C','D'],     n:[ 0,-1, 0] },  // 下底面
+    { v:['A1','B1','C1','D1'], n:[ 0, 1, 0] },  // 上底面
+    { v:['A','B','B1','A1'],   n:[ 0, 0, 1] },  // 前面
+    { v:['D','C','C1','D1'],   n:[ 0, 0,-1] },  // 后面
+    { v:['A','D','D1','A1'],   n:[-1, 0, 0] },  // 左面
+    { v:['B','C','C1','B1'],   n:[ 1, 0, 0] }   // 右面
+  ];
+
+  // 由面推出棱，并记录每条棱两侧的面
+  var edgeMap = {};
+  FACES.forEach(function(f, fi){
+    for (var i = 0; i < 4; i++){
+      var a = f.v[i], b = f.v[(i+1)%4];
+      var key = a < b ? a+'|'+b : b+'|'+a;
+      if (!edgeMap[key]) edgeMap[key] = { a:a, b:b, faces:[] };
+      edgeMap[key].faces.push(fi);
+    }
+  });
+  var EDGES = Object.keys(edgeMap).map(function(k){ return edgeMap[k]; });
+
+  var DIAGONALS = [ ['A','C1'], ['B','D1'], ['C','A1'], ['D','B1'] ];
+
+  // ---------- 视角状态 ----------
+  var DEFAULT = { yaw:-0.62, pitch:0.40, zoom:1.06 };
+  var yaw = DEFAULT.yaw, pitch = DEFAULT.pitch, zoom = DEFAULT.zoom;
+  var dragging = false;
+  var hovered = null;
+
+  var CAM = 6.2;             // 相机距离（单位同立方体）
+  var FOV = 38 * Math.PI/180;
+  var W = 1, H = 1, DPR = 1, focal = 1, curFocal = 1;
+
+  // ---------- 尺寸 ----------
+  function resize(){
+    var r = stage.getBoundingClientRect();
+    W = Math.max(1, Math.round(r.width));
+    H = Math.max(1, Math.round(r.height));
+    DPR = Math.min(window.devicePixelRatio || 1, 2);
+    cv.width  = Math.round(W * DPR);
+    cv.height = Math.round(H * DPR);
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    focal = (Math.min(W, H) * 0.50) / Math.tan(FOV/2);
+    draw();
+  }
+
+  // ---------- 变换 ----------
+  function rotate(p){
+    var cy = Math.cos(yaw), sy = Math.sin(yaw);
+    var x1 =  p[0]*cy + p[2]*sy;
+    var z1 = -p[0]*sy + p[2]*cy;
+    var cp = Math.cos(pitch), sp = Math.sin(pitch);
+    var y1 = p[1]*cp - z1*sp;
+    var z2 = p[1]*sp + z1*cp;
+    return [x1, y1, z2];
+  }
+  function project(p){
+    var zc = CAM - p[2];
+    if (zc < 0.6) zc = 0.6;
+    var s = curFocal / zc;
+    return { x: W/2 + p[0]*s, y: H/2 - p[1]*s, z: p[2], s: s };
+  }
+
+  // ---------- 向量工具 ----------
+  function hyp(){
+    var s = 0;
+    for (var i = 0; i < arguments.length; i++) s += arguments[i]*arguments[i];
+    return Math.sqrt(s);
+  }
+  function cross(a, b){
+    return [a[1]*b[2]-a[2]*b[1], a[2]*b[0]-a[0]*b[2], a[0]*b[1]-a[1]*b[0]];
+  }
+  function dot(a, b){ return a[0]*b[0] + a[1]*b[1] + a[2]*b[2]; }
+  function unit(a){
+    var l = hyp(a[0], a[1], a[2]) || 1;
+    return [a[0]/l, a[1]/l, a[2]/l];
+  }
+  function sub(a, b){ return [a[0]-b[0], a[1]-b[1], a[2]-b[2]]; }
+
+  // B 到平面 AB₁C 的距离：2/√3
+  var PLANE_D = 2 / Math.sqrt(3);
+
+  // ---------- 绘制 ----------
+  function draw(){
+    ctx.clearRect(0, 0, W, H);
+    // 自动适配：球面涨大时整体缩小，保证球和正方体都留在画面里
+    var fitFocal = (0.44 * Math.min(W, H) * (CAM - 1)) / (Math.SQRT2 + sphereR);
+    curFocal = Math.min(focal * zoom, fitFocal);
+
+    var pts = {}, rot = {};
+    var keys = Object.keys(V);
+    for (var i = 0; i < keys.length; i++){
+      var k = keys[i];
+      rot[k] = rotate(V[k]);
+      pts[k] = project(rot[k]);
+    }
+
+    // 哪些面朝向镜头
+    var faceVisible = FACES.map(function(f){
+      var c = [0,0,0];
+      for (var i = 0; i < 4; i++){
+        var q = V[f.v[i]];
+        c[0] += q[0]/4; c[1] += q[1]/4; c[2] += q[2]/4;
+      }
+      c = rotate(c);
+      var n = rotate(f.n);
+      var vx = c[0], vy = c[1], vz = c[2] - CAM;   // 面中心指向相机
+      return (n[0]*vx + n[1]*vy + n[2]*vz) < 0;
+    });
+
+    var ink = '#16202a';
+    var clay = '#c0503f';
+    var soft = 'rgba(22,32,42,.34)';
+
+    // 1. 被挡住的两条棱（虚线在最底层）
+    if (hiddenBox.checked){
+      ctx.save();
+      ctx.setLineDash([6, 6]);
+      ctx.lineWidth = 1.3;
+      ctx.strokeStyle = soft;
+      EDGES.forEach(function(e){
+        var vis = faceVisible[e.faces[0]] || faceVisible[e.faces[1]];
+        if (vis) return;
+        if (hovered && (e.a === hovered || e.b === hovered)) return;
+        ctx.beginPath();
+        ctx.moveTo(pts[e.a].x, pts[e.a].y);
+        ctx.lineTo(pts[e.b].x, pts[e.b].y);
+        ctx.stroke();
+      });
+      ctx.restore();
+    }
+
+    // 2. 三角形 AB₁C（三点确定的面）
+    ctx.save();
+    ctx.setLineDash([]);
+    ctx.beginPath();
+    ctx.moveTo(pts['A'].x, pts['A'].y);
+    ctx.lineTo(pts['B1'].x, pts['B1'].y);
+    ctx.lineTo(pts['C'].x, pts['C'].y);
+    ctx.closePath();
+    ctx.fillStyle = 'rgba(192,80,63,.10)';
+    ctx.fill();
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = 'rgba(192,80,63,.82)';
+    ctx.stroke();
+    ctx.restore();
+
+    // 3. 以 B 为球心的球面
+    if (sphereR > 0.002){
+      var bc = pts['B'];
+      var sB = curFocal / Math.max(0.8, CAM - rot['B'][2]);
+      var R = sphereR * sB;
+      var grad = ctx.createRadialGradient(bc.x - R*0.34, bc.y - R*0.36, Math.max(1, R*0.08), bc.x, bc.y, R);
+      grad.addColorStop(0, 'rgba(22,100,94,.05)');
+      grad.addColorStop(0.75, 'rgba(22,100,94,.12)');
+      grad.addColorStop(1, 'rgba(22,100,94,.24)');
+
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(bc.x, bc.y, R, 0, Math.PI*2);
+      ctx.fillStyle = grad;
+      ctx.fill();
+      ctx.lineWidth = 1.4;
+      ctx.strokeStyle = 'rgba(22,100,94,.55)';
+      ctx.stroke();
+
+      // 半径示意线
+      var dir = [0.80, 0.44, 0.40];
+      var dl = hyp(dir[0], dir[1], dir[2]);
+      var end3 = [
+        V['B'][0] + dir[0]/dl*sphereR,
+        V['B'][1] + dir[1]/dl*sphereR,
+        V['B'][2] + dir[2]/dl*sphereR
+      ];
+      var ep = project(rotate(end3));
+      ctx.setLineDash([3,4]);
+      ctx.lineWidth = 1.2;
+      ctx.strokeStyle = 'rgba(22,100,94,.75)';
+      ctx.beginPath();
+      ctx.moveTo(bc.x, bc.y);
+      ctx.lineTo(ep.x, ep.y);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      var mx = (bc.x + ep.x)/2, my = (bc.y + ep.y)/2;
+      ctx.font = 'italic 600 13px Georgia, "Times New Roman", serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      roundRect(mx - 9, my - 9, 18, 18, 5);
+      ctx.fillStyle = 'rgba(255,255,255,.94)';
+      ctx.fill();
+      ctx.lineWidth = 1;
+      ctx.strokeStyle = 'rgba(22,100,94,.34)';
+      ctx.stroke();
+      ctx.fillStyle = '#16645e';
+      ctx.fillText('r', mx, my + 0.5);
+      ctx.restore();
+    }
+
+    // 3.5 球面与平面 AB₁C 的交线（圆）：高亮
+    if (sphereR > PLANE_D + 1e-6){
+      var pA = V['A'], pB1 = V['B1'], pC = V['C'], pB = V['B'];
+      var nrm = unit(cross(sub(pB1, pA), sub(pC, pA)));
+      var dS = dot(sub(pB, pA), nrm);
+      var rho = Math.sqrt(sphereR*sphereR - dS*dS);
+      var O = [pB[0]-dS*nrm[0], pB[1]-dS*nrm[1], pB[2]-dS*nrm[2]];
+      var u1 = unit(sub(pB1, pA));
+      var u2 = unit(cross(nrm, u1));
+
+      var ring = [];
+      var STEPS = 96;
+      for (var t = 0; t <= STEPS; t++){
+        var ang = t/STEPS * Math.PI*2;
+        var ca = Math.cos(ang), sa = Math.sin(ang);
+        ring.push(project(rotate([
+          O[0] + rho*(u1[0]*ca + u2[0]*sa),
+          O[1] + rho*(u1[1]*ca + u2[1]*sa),
+          O[2] + rho*(u1[2]*ca + u2[2]*sa)
+        ])));
+      }
+
+      var traceRing = function(){
+        ctx.beginPath();
+        ctx.moveTo(ring[0].x, ring[0].y);
+        for (var q = 1; q < ring.length; q++) ctx.lineTo(ring[q].x, ring[q].y);
+        ctx.closePath();
+      };
+
+      // 三角形内的那部分填实
+      ctx.save();
+      ctx.beginPath();
+      ctx.moveTo(pts['A'].x, pts['A'].y);
+      ctx.lineTo(pts['B1'].x, pts['B1'].y);
+      ctx.lineTo(pts['C'].x, pts['C'].y);
+      ctx.closePath();
+      ctx.clip();
+      traceRing();
+      ctx.fillStyle = 'rgba(201,137,31,.42)';
+      ctx.fill();
+      ctx.restore();
+
+      // 交线本身（整圈）
+      ctx.save();
+      traceRing();
+      ctx.lineWidth = 2.4;
+      ctx.strokeStyle = '#b8791a';
+      ctx.lineJoin = 'round';
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // 4. 体对角线
+    if (diagBox.checked){
+      ctx.save();
+      ctx.setLineDash([4, 5]);
+      ctx.lineWidth = 1.2;
+      ctx.strokeStyle = 'rgba(192,80,63,.72)';
+      DIAGONALS.forEach(function(d){
+        ctx.beginPath();
+        ctx.moveTo(pts[d[0]].x, pts[d[0]].y);
+        ctx.lineTo(pts[d[1]].x, pts[d[1]].y);
+        ctx.stroke();
+      });
+      ctx.restore();
+    }
+
+    // 3. 可见的棱
+    ctx.save();
+    ctx.lineCap = 'round';
+    EDGES.forEach(function(e){
+      var vis = faceVisible[e.faces[0]] || faceVisible[e.faces[1]];
+      var hot = hovered && (e.a === hovered || e.b === hovered);
+      if (!vis && !hot) return;
+      ctx.beginPath();
+      ctx.lineWidth = hot ? 2.6 : 1.9;
+      ctx.strokeStyle = hot ? clay : ink;
+      ctx.moveTo(pts[e.a].x, pts[e.a].y);
+      ctx.lineTo(pts[e.b].x, pts[e.b].y);
+      ctx.stroke();
+    });
+    ctx.restore();
+
+    // 4. 顶点与字母（字母永远正向，始终朝屏幕）
+    var cx = W/2, cy = H/2;
+    for (var j = 0; j < keys.length; j++){
+      var kk = keys[j];
+      var p = pts[kk];
+      var hot2 = hovered === kk;
+
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, hot2 ? 5 : 3.1, 0, Math.PI*2);
+      ctx.fillStyle = hot2 ? clay : ink;
+      ctx.fill();
+
+      // 标签沿顶点在空间中的方向向外推开，避免压在棱上
+      var rx = rot[kk][0], ry = -rot[kk][1];
+      var rl = hyp(rx, ry);
+      var dx, dy;
+      if (rl > 0.34){
+        dx = rx / rl; dy = ry / rl;
+      } else {
+        dx = p.x - cx; dy = p.y - cy;
+        var sl = hyp(dx, dy);
+        if (sl < 1){ dx = 0; dy = 1; } else { dx /= sl; dy /= sl; }
+      }
+      var off = 21;
+      var lx = p.x + dx * off;
+      var ly = p.y + dy * off;
+
+      var fs = 17;
+      ctx.font = '600 ' + fs + 'px Georgia, "Times New Roman", "Songti SC", serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      var label = DRAW[kk];
+      var tw = ctx.measureText(label).width;
+      var padX = 7, padY = 4.5;
+      var bw = tw + padX*2, bh = fs + padY*2;
+
+      // 白底标牌，保证在任何背景上都清楚
+      roundRect(lx - bw/2, ly - bh/2, bw, bh, 6);
+      ctx.fillStyle = hot2 ? 'rgba(255,247,245,.96)' : 'rgba(255,255,255,.92)';
+      ctx.fill();
+      ctx.lineWidth = 1;
+      ctx.strokeStyle = hot2 ? 'rgba(192,80,63,.55)' : 'rgba(22,32,42,.16)';
+      ctx.stroke();
+
+      ctx.fillStyle = hot2 ? clay : ink;
+      ctx.fillText(label, lx, ly + 0.5);
+    }
+
+    // 5. 读数
+    var dx2 = Math.round(((yaw*180/Math.PI) % 360 + 540) % 360 - 180);
+    var dy2 = Math.round(pitch*180/Math.PI);
+    readout.textContent = '水平 ' + dx2 + '° · 俯仰 ' + dy2 + '°';
+  }
+
+  function roundRect(x, y, w, h, r){
+    ctx.beginPath();
+    if (ctx.roundRect){
+      ctx.roundRect(x, y, w, h, r);
+    } else {
+      ctx.moveTo(x+r, y);
+      ctx.arcTo(x+w, y, x+w, y+h, r);
+      ctx.arcTo(x+w, y+h, x, y+h, r);
+      ctx.arcTo(x, y+h, x, y, r);
+      ctx.arcTo(x, y, x+w, y, r);
+      ctx.closePath();
+    }
+  }
+
+  // ---------- 姿态修正 ----------
+  // 只做限位，不做惯性、不做自转：手停在哪，画面就停在哪
+  function clampPitch(){
+    if (pitch > 1.32) pitch = 1.32;
+    if (pitch < -1.32) pitch = -1.32;
+  }
+
+  // ---------- 交互 ----------
+  function localPoint(e){
+    var r = cv.getBoundingClientRect();
+    return { x: e.clientX - r.left, y: e.clientY - r.top };
+  }
+
+  function pickVertex(pt){
+    var keys = Object.keys(V), best = null, bd = 26;
+    for (var i = 0; i < keys.length; i++){
+      var k = keys[i];
+      var p = project(rotate(V[k]));
+      var d = hyp(p.x - pt.x, p.y - pt.y);
+      if (d < bd){ bd = d; best = k; }
+    }
+    return best;
+  }
+
+  // ---------- 鼠标 / 触摸拖拽（不依赖 PointerEvent，兼容老浏览器） ----------
+  var dragX = 0, dragY = 0;
+  var pinchStart = 0, pinchZoom = 1, pinching = false;
+
+  function startDrag(x, y){
+    dragging = true;
+    stage.classList.add('dragging');
+    dragX = x; dragY = y;
+    hovered = null;
+    draw();
+  }
+  function moveDrag(x, y){
+    yaw += (x - dragX) * 0.0075;
+    pitch += (y - dragY) * 0.0075;
+    clampPitch();
+    dragX = x; dragY = y;
+    draw();
+  }
+  function endDrag(){
+    dragging = false;
+    stage.classList.remove('dragging');
+  }
+
+  function inStage(e){
+    var r = stage.getBoundingClientRect();
+    return e.clientX >= r.left && e.clientX <= r.right &&
+           e.clientY >= r.top  && e.clientY <= r.bottom;
+  }
+
+  // 在整个文档上监听，只处理落在 3D 区域内的按下，兼容 Edge / IE / 触摸屏
+  document.addEventListener('mousedown', function(e){
+    if (!inStage(e)) return;
+    e.preventDefault();
+    var p = localPoint(e);
+    startDrag(p.x, p.y);
+  }, false);
+
+  document.addEventListener('mousemove', function(e){
+    if (!dragging){
+      if (!inStage(e)){
+        if (hovered){ hovered = null; draw(); }
+        return;
+      }
+      var hit = pickVertex(localPoint(e));
+      if (hit !== hovered){ hovered = hit; draw(); }
+      return;
+    }
+    var p = localPoint(e);
+    moveDrag(p.x, p.y);
+  }, false);
+
+  document.addEventListener('mouseup', function(){
+    if (dragging) endDrag();
+  }, false);
+
+  cv.addEventListener('touchstart', function(e){
+    if (e.touches.length >= 2){
+      dragging = false;
+      var a = localPoint(e.touches[0]), b = localPoint(e.touches[1]);
+      pinchStart = hyp(a.x - b.x, a.y - b.y);
+      pinchZoom = zoom;
+      pinching = true;
+    } else if (e.touches.length === 1){
+      var p = localPoint(e.touches[0]);
+      startDrag(p.x, p.y);
+    }
+    e.preventDefault();
+  }, { passive:false });
+
+  cv.addEventListener('touchmove', function(e){
+    if (pinching && e.touches.length >= 2){
+      var a = localPoint(e.touches[0]), b = localPoint(e.touches[1]);
+      var d = hyp(a.x - b.x, a.y - b.y);
+      if (pinchStart > 0 && d > 0){
+        zoom = Math.max(0.55, Math.min(2, pinchZoom * (d / pinchStart)));
+        draw();
+      }
+      e.preventDefault();
+      return;
+    }
+    if (dragging && e.touches.length === 1){
+      var p = localPoint(e.touches[0]);
+      moveDrag(p.x, p.y);
+      e.preventDefault();
+    }
+  }, { passive:false });
+
+  cv.addEventListener('touchend', function(e){
+    if (e.touches.length === 0){
+      pinching = false;
+      if (dragging) endDrag();
+    }
+  });
+
+  cv.addEventListener('wheel', function(e){
+    e.preventDefault();
+    zoom = Math.max(0.55, Math.min(2, zoom * (e.deltaY > 0 ? 0.94 : 1.06)));
+    draw();
+  }, { passive:false });
+
+  // 键盘：方向键转视角
+  cv.tabIndex = 0;
+  cv.addEventListener('keydown', function(e){
+    var step = 0.08;
+    if (e.key === 'ArrowLeft'){ yaw -= step; e.preventDefault(); }
+    else if (e.key === 'ArrowRight'){ yaw += step; e.preventDefault(); }
+    else if (e.key === 'ArrowUp'){ pitch -= step; e.preventDefault(); }
+    else if (e.key === 'ArrowDown'){ pitch += step; e.preventDefault(); }
+    else if (e.key === '+' || e.key === '='){ zoom = Math.min(2, zoom * 1.08); e.preventDefault(); }
+    else if (e.key === '-'){ zoom = Math.max(0.55, zoom / 1.08); e.preventDefault(); }
+    else return;
+    clampPitch();
+    draw();
+  });
+
+  document.getElementById('reset').addEventListener('click', function(){
+    yaw = DEFAULT.yaw; pitch = DEFAULT.pitch; zoom = DEFAULT.zoom;
+    draw();
+  });
+
+  document.getElementById('rl').addEventListener('click', function(){
+    yaw -= 0.28; draw();
+  });
+  document.getElementById('rr').addEventListener('click', function(){
+    yaw += 0.28; draw();
+  });
+
+  function syncR(){
+    sphereR = Math.max(0, Math.min(RMAX, parseFloat(rBox.value) || 0));
+    rVal.textContent = sphereR.toFixed(3);
+    rBox.style.setProperty('--p', (sphereR / RMAX * 100) + '%');
+    if (sphereR > PLANE_D + 0.0005){
+      var rho = Math.sqrt(sphereR*sphereR - PLANE_D*PLANE_D);
+      metric.textContent = '交线圆半径 ρ = ' + rho.toFixed(3);
+    } else {
+      metric.textContent = '球面还没碰到这个平面（需 r > 1.155）';
+    }
+    draw();
+  }
+  rBox.addEventListener('input', syncR);
+
+  // ---------- 启动 ----------
+  if (window.ResizeObserver){
+    new ResizeObserver(resize).observe(stage);
+  } else {
+    window.addEventListener('resize', resize);
+  }
+  resize();
+  syncR();                                 // 首帧同步渲染并同步滑杆读数
+  window.__CUBE_READY__ = true;
+})();
+</script>
+</body>
+</html>
